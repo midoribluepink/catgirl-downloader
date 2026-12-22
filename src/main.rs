@@ -1,4 +1,6 @@
 use serde::Deserialize;
+use std::path::{Path, PathBuf};
+use std::{fs, io};
 
 // Structures
 
@@ -56,6 +58,7 @@ struct ApiResponse {
 enum AppError {
     Http(reqwest::Error),
     Json(serde_json::Error),
+    File(std::io::Error),
 }
 
 impl From<reqwest::Error> for AppError {
@@ -70,6 +73,12 @@ impl From<serde_json::Error> for AppError {
     }
 }
 
+impl From<io::Error> for AppError {
+    fn from(error: io::Error) -> Self {
+        AppError::File(error)
+    }
+}
+
 // This function searchs for a catgirl
 fn search_catgirl(url: &str) -> Result<String, reqwest::Error> {
     let response = reqwest::blocking::get(url)?.error_for_status()?;
@@ -77,6 +86,14 @@ fn search_catgirl(url: &str) -> Result<String, reqwest::Error> {
     let body = response.text()?;
 
     Ok(body)
+}
+
+fn download_image(url: &str) -> Result<Vec<u8>, reqwest::Error> {
+    let response = reqwest::blocking::get(url)?.error_for_status()?;
+
+    let image = response.bytes()?.to_vec();
+
+    Ok(image)
 }
 
 fn parse_response(json: &str) -> Result<ApiResponse, serde_json::Error> {
@@ -91,8 +108,42 @@ fn fetch_catgirl(url: &str) -> Result<ApiResponse, AppError> {
     Ok(catgirl)
 }
 
+fn save_file(path: &Path, data: &[u8]) -> Result<(), io::Error> {
+    fs::write(path, data)
+}
+
+fn read_file(path: &Path) -> Result<Vec<u8>, io::Error> {
+    fs::read(path)
+}
+
+fn download_and_save(url: &str, directory: &Path, filename: &str) -> Result<PathBuf, AppError> {
+    fs::create_dir_all(directory)?;
+
+    let image = download_image(url)?;
+
+    let route = directory.join(filename);
+
+    save_file(&route, &image)?;
+
+    Ok(route)
+}
+
 fn main() {
+    let directory = Path::new("blocked.txt");
+
     let url = "https://api.nekosia.cat/api/v1/images/catgirl?rating=safe";
+
+    let test_url =
+        "https://raw.githubusercontent.com/python-pillow/Pillow/main/Tests/images/hopper.png";
+
+    match download_and_save(test_url, directory, "prueba.png") {
+        Ok(route) => {
+            println!("Image saved successfully in: {}", route.display());
+        }
+        Err(error) => {
+            eprintln!("Error: {:#?}", error);
+        }
+    }
 
     println!("========================");
     println!("Cat Girl Downloader - v0.1.0");
@@ -149,6 +200,9 @@ fn main() {
         }
         Err(AppError::Http(error)) => {
             eprintln!("HTTP error: {error}");
+        }
+        Err(AppError::File(error)) => {
+            eprintln!("FILE error: {error}");
         }
     }
 }
