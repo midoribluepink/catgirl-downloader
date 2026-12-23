@@ -1,127 +1,18 @@
-use serde::Deserialize;
+use std::io;
 use std::io::Write;
-use std::path::{Path, PathBuf};
-use std::{fs, io};
+use std::path::Path;
 
-// Structures
+mod api;
+mod error;
+mod models;
+mod storage;
 
-#[derive(Debug, Deserialize)]
-struct ImageFile {
-    url: String,
-    extension: String,
-}
-
-#[derive(Debug, Deserialize)]
-struct Artist {
-    username: Option<String>,
-    profile: Option<String>,
-}
-
-#[derive(Debug, Deserialize)]
-struct Image {
-    original: ImageFile,
-    compressed: ImageFile,
-}
-
-#[derive(Debug, Deserialize)]
-struct Anime {
-    title: Option<String>,
-    character: Option<String>,
-}
-
-#[derive(Debug, Deserialize)]
-struct Source {
-    url: String,
-}
-
-#[derive(Debug, Deserialize)]
-struct Attribution {
-    artist: Artist,
-    copyright: String,
-}
-
-#[derive(Debug, Deserialize)]
-struct ApiResponse {
-    success: bool,
-    id: String,
-    image: Image,
-    category: String,
-    tags: Vec<String>,
-    rating: String,
-    anime: Anime,
-    attribution: Attribution,
-    source: Source,
-}
-
-// Define error for the app
-
-#[derive(Debug)]
-enum AppError {
-    Http(reqwest::Error),
-    Json(serde_json::Error),
-    File(std::io::Error),
-    Image(image::ImageError),
-    Terminal(viuer::ViuError),
-}
-
-impl From<reqwest::Error> for AppError {
-    fn from(error: reqwest::Error) -> Self {
-        AppError::Http(error)
-    }
-}
-
-impl From<serde_json::Error> for AppError {
-    fn from(error: serde_json::Error) -> Self {
-        AppError::Json(error)
-    }
-}
-
-impl From<io::Error> for AppError {
-    fn from(error: io::Error) -> Self {
-        AppError::File(error)
-    }
-}
-
-impl From<image::ImageError> for AppError {
-    fn from(error: image::ImageError) -> Self {
-        AppError::Image(error)
-    }
-}
-
-impl From<viuer::ViuError> for AppError {
-    fn from(error: viuer::ViuError) -> Self {
-        AppError::Terminal(error)
-    }
-}
-
-// This function searchs for a catgirl
-fn search_catgirl(url: &str) -> Result<String, reqwest::Error> {
-    let response = reqwest::blocking::get(url)?.error_for_status()?;
-
-    let body = response.text()?;
-
-    Ok(body)
-}
-
-fn download_image(url: &str) -> Result<Vec<u8>, reqwest::Error> {
-    let response = reqwest::blocking::get(url)?.error_for_status()?;
-
-    let image = response.bytes()?.to_vec();
-
-    Ok(image)
-}
-
-fn parse_response(json: &str) -> Result<ApiResponse, serde_json::Error> {
-    serde_json::from_str(json)
-}
-
-fn fetch_catgirl(url: &str) -> Result<ApiResponse, AppError> {
-    let response = search_catgirl(url)?;
-
-    let catgirl = parse_response(&response)?;
-
-    Ok(catgirl)
-}
+use crate::api::download_image;
+use crate::api::fetch_catgirl;
+use crate::error::AppError;
+use crate::models::ApiResponse;
+use crate::storage::download_and_save;
+use crate::storage::is_valid_filename;
 
 fn show_catgirl_info(catgirl: &ApiResponse) {
     println!("Catgirl found!");
@@ -196,26 +87,6 @@ fn read_input() -> Result<Option<String>, io::Error> {
     Ok(Some(input.trim().to_string()))
 }
 
-fn save_file(path: &Path, data: &[u8]) -> Result<(), io::Error> {
-    fs::write(path, data)
-}
-
-fn read_file(path: &Path) -> Result<Vec<u8>, io::Error> {
-    fs::read(path)
-}
-
-fn download_and_save(url: &str, directory: &Path, filename: &str) -> Result<PathBuf, AppError> {
-    fs::create_dir_all(directory)?;
-
-    let image = download_image(url)?;
-
-    let route = directory.join(filename);
-
-    save_file(&route, &image)?;
-
-    Ok(route)
-}
-
 fn display_image(url: &str) -> Result<(), AppError> {
     let bytes = download_image(url)?;
 
@@ -239,17 +110,6 @@ fn display_image(url: &str) -> Result<(), AppError> {
 fn clear_screen() -> Result<(), io::Error> {
     print!("\x1B[2J\x1B[H");
     io::stdout().flush()
-}
-
-fn is_valid_filename(id: &str, extension: &str) -> bool {
-    let id_is_valid = !id.is_empty()
-        && id
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
-
-    let extension_is_valid = matches!(extension, "jpg" | "jpeg" | "png" | "webp" | "gif");
-
-    id_is_valid && extension_is_valid
 }
 
 fn run_app() -> Result<(), AppError> {
