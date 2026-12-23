@@ -1,7 +1,8 @@
 use std::path::PathBuf;
 
-use crate::api::fetch_catgirl;
-use crate::storage::{download_and_save, is_valid_filename};
+use crate::api::{download_image, fetch_catgirl};
+use crate::images::decode_image;
+use crate::storage::{is_valid_filename, save_image};
 use crate::{error::AppError, models::ApiResponse};
 
 pub struct App {
@@ -50,8 +51,22 @@ impl App {
 
         let filename = format!("{}.{}", catgirl.id, catgirl.image.original.extension);
 
-        let route = download_and_save(&catgirl.image.original.url, &self.directory, &filename)?;
+        let image_data = download_image(&catgirl.image.original.url)?;
+
+        let route = save_image(&self.directory, &filename, &image_data)?;
 
         Ok(Some(route))
+    }
+
+    pub fn current_preview(&self) -> Result<Option<image::DynamicImage>, AppError> {
+        let Some(catgirl) = &self.current_catgirl else {
+            return Ok(None);
+        };
+
+        let image_data = download_image(&catgirl.image.compressed.url)?;
+
+        let image = decode_image(&image_data)?;
+
+        Ok(Some(image))
     }
 }

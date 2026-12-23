@@ -8,7 +8,6 @@ pub enum AppError {
     Json(serde_json::Error),
     File(io::Error),
     Image(image::ImageError),
-    Terminal(viuer::ViuError),
     InvalidFilename,
 }
 
@@ -33,11 +32,5 @@ impl From<io::Error> for AppError {
 impl From<image::ImageError> for AppError {
     fn from(error: image::ImageError) -> Self {
         AppError::Image(error)
-    }
-}
-
-impl From<viuer::ViuError> for AppError {
-    fn from(error: viuer::ViuError) -> Self {
-        AppError::Terminal(error)
     }
 }
