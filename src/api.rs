@@ -1,7 +1,7 @@
 use crate::error::AppError;
 use crate::models::ApiResponse;
 
-// This function searchs for a catgirl
+// Searches for a catgirl
 fn search_catgirl(url: &str) -> Result<String, reqwest::Error> {
     let response = reqwest::blocking::get(url)?.error_for_status()?;
 

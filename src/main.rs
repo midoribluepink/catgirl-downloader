@@ -1,5 +1,4 @@
-use std::io;
-use std::io::Write;
+use std::io::{self, Write};
 use std::path::Path;
 
 mod api;
@@ -7,12 +6,10 @@ mod error;
 mod models;
 mod storage;
 
-use crate::api::download_image;
-use crate::api::fetch_catgirl;
+use crate::api::{download_image, fetch_catgirl};
 use crate::error::AppError;
 use crate::models::ApiResponse;
-use crate::storage::download_and_save;
-use crate::storage::is_valid_filename;
+use crate::storage::{download_and_save, is_valid_filename};
 
 fn show_catgirl_info(catgirl: &ApiResponse) {
     println!("Catgirl found!");
