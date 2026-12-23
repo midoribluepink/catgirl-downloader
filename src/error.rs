@@ -9,6 +9,7 @@ pub enum AppError {
     File(io::Error),
     Image(image::ImageError),
     Terminal(viuer::ViuError),
+    InvalidFilename,
 }
 
 impl From<reqwest::Error> for AppError {

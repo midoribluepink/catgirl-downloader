@@ -22,7 +22,7 @@ pub(crate) fn fetch_catgirl(url: &str) -> Result<ApiResponse, AppError> {
     Ok(catgirl)
 }
 
-pub(crate) fn download_image(url: &str) -> Result<Vec<u8>, reqwest::Error> {
+pub fn download_image(url: &str) -> Result<Vec<u8>, reqwest::Error> {
     let response = reqwest::blocking::get(url)?.error_for_status()?;
 
     let image = response.bytes()?.to_vec();

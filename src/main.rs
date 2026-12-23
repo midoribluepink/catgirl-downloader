@@ -1,15 +1,7 @@
 use std::io::{self, Write};
-use std::path::Path;
+use std::path::PathBuf;
 
-mod api;
-mod error;
-mod models;
-mod storage;
-
-use crate::api::{download_image, fetch_catgirl};
-use crate::error::AppError;
-use crate::models::ApiResponse;
-use crate::storage::{download_and_save, is_valid_filename};
+use catgirl_downloader::{ApiResponse, App, AppError, download_image};
 
 fn show_catgirl_info(catgirl: &ApiResponse) {
     println!("Catgirl found!");
@@ -110,93 +102,85 @@ fn clear_screen() -> Result<(), io::Error> {
 }
 
 fn run_app() -> Result<(), AppError> {
-    let mut current_catgirl: Option<ApiResponse> = None;
-    let directory = Path::new("downloads");
-
-    let url = "https://api.nekosia.cat/api/v1/images/catgirl?rating=safe";
+    let mut app = App::new(
+        String::from("https://api.nekosia.cat/api/v1/images/catgirl?rating=safe"),
+        PathBuf::from("downloads"),
+    );
 
     clear_screen()?;
 
     show_welcome();
 
-    loop {
+    while app.is_running() {
         show_menu();
 
         let input = match read_input()? {
             Some(input) => input,
-            None => break Ok(()),
+            None => return Ok(()),
         };
 
         clear_screen()?;
 
         match input.as_str() {
             "1" => {
-                clear_screen()?;
-
                 println!("Searching for catgirls...");
 
-                match fetch_catgirl(url) {
-                    Ok(catgirl) => {
+                match app.search_next() {
+                    Ok(()) => {
                         clear_screen()?;
+                        println!("Catgirl found!");
 
-                        println!("Catgirl found");
-
-                        if let Err(error) = display_image(&catgirl.image.compressed.url) {
-                            eprintln!("Display error: {error:?}");
+                        if let Some(catgirl) = app.current_catgirl()
+                            && let Err(error) = display_image(&catgirl.image.compressed.url)
+                        {
+                            eprintln!("Failed to display image: {error:?}");
                         }
-
-                        current_catgirl = Some(catgirl);
                     }
                     Err(error) => {
                         eprintln!("Search failed: {error:?}");
                     }
                 }
             }
-            "2" => match &current_catgirl {
+            "2" => match app.current_catgirl() {
                 Some(catgirl) => {
                     show_catgirl_info(catgirl);
                 }
                 None => {
+                    eprintln!("No catgirl available");
+                }
+            },
+            "3" => match app.save_current() {
+                Ok(Some(path)) => {
+                    println!("Successfully saved image in: {}", path.display());
+                }
+                Ok(None) => {
                     eprintln!("No catgirl available.");
                 }
-            },
-            "3" => match &current_catgirl {
-                Some(catgirl) => {
-                    if is_valid_filename(&catgirl.id, &catgirl.image.original.extension) {
-                        let filename =
-                            format!("{}.{}", catgirl.id, catgirl.image.original.extension);
-
-                        match download_and_save(&catgirl.image.original.url, directory, &filename) {
-                            Ok(path) => {
-                                println!("Catgirl successfully saved in {}", path.display());
-                            }
-                            Err(error) => {
-                                eprintln!("Save error: {error:?}");
-                            }
-                        }
-                    } else {
-                        eprintln!("This catgirl does not have a valid filename!");
-                    }
-                }
-                None => {
-                    println!("No catgirl available.");
+                Err(error) => {
+                    eprintln!("Save error: {error:?}");
                 }
             },
-            "4" => match &current_catgirl {
+            "4" => match app.current_catgirl() {
                 Some(catgirl) => match display_image(&catgirl.image.compressed.url) {
                     Ok(()) => (),
                     Err(error) => {
-                        eprintln!("Display image error: {error:?}");
+                        eprintln!("Display error: {error:?}");
                     }
                 },
                 None => {
-                    println!("No catgirl available.");
+                    eprintln!("No catgirl available.")
                 }
             },
-            "0" => break Ok(()),
-            _ => println!("Invalid option"),
+            "0" => {
+                app.quit();
+            }
+            _ => {
+                println!("Invalid option");
+            }
         }
     }
+
+    Ok(())
 }
 
 fn main() {
