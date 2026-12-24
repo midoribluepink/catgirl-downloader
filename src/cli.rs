@@ -1,3 +1,8 @@
+//! Terminal user interface for the downloader.
+//!
+//! This module handles prompts, menu input, metadata presentation, image
+//! rendering, and user-facing errors. It delegates image operations to [`App`].
+
 use std::io::{self, Write};
 use std::path::PathBuf;
 
@@ -61,10 +66,23 @@ fn show_menu() {
     println!("[0] Exit");
 }
 
+/// Reads one trimmed line from standard input after displaying the prompt.
+///
+/// Returns `Ok(None)` at end-of-file and `Ok(Some(input))` for a line, even if
+/// trimming leaves it empty.
+///
+/// # Errors
+///
+/// Returns an I/O error if flushing the prompt or reading input fails.
+///
+/// # Panics
+///
+/// Panics if printing the prompt to standard output fails.
 fn read_input() -> Result<Option<String>, io::Error> {
     let mut input = String::new();
 
     print!("Select an option: ");
+    // Flush the prompt before blocking on input because it has no trailing newline.
     io::stdout().flush()?;
 
     let bytes_read = io::stdin().read_line(&mut input)?;
@@ -76,6 +94,13 @@ fn read_input() -> Result<Option<String>, io::Error> {
     Ok(Some(input.trim().to_string()))
 }
 
+/// Renders a borrowed decoded image using the terminal renderer.
+///
+/// Relative positioning places the preview at the current cursor location.
+///
+/// # Errors
+///
+/// Returns a rendering error reported by `viuer`.
 fn display_image(image: &image::DynamicImage) -> Result<(), viuer::ViuError> {
     let config = viuer::Config {
         absolute_offset: false,
@@ -92,11 +117,24 @@ fn display_image(image: &image::DynamicImage) -> Result<(), viuer::ViuError> {
     Ok(())
 }
 
+/// Clears the terminal and moves the cursor home using ANSI escape sequences.
+///
+/// This assumes the terminal interprets ANSI control sequences.
+///
+/// # Errors
+///
+/// Returns an I/O error if flushing standard output fails.
+///
+/// # Panics
+///
+/// Panics if printing the escape sequences to standard output fails.
 fn clear_screen() -> Result<(), io::Error> {
     print!("\x1B[2J\x1B[H");
     io::stdout().flush()
 }
 
+/// Requests a preview and reports unavailable images or rendering failures
+/// locally so the interactive session can continue.
 fn show_current_preview(app: &App) {
     match app.current_preview() {
         Ok(Some(image)) => {
@@ -113,6 +151,19 @@ fn show_current_preview(app: &App) {
     }
 }
 
+/// Runs the interactive menu until the user quits or standard input reaches EOF.
+///
+/// Uses the safe-rated API endpoint and a downloads directory relative to the
+/// working directory. Image-operation failures are reported inside the menu loop.
+///
+/// # Errors
+///
+/// Returns [`AppError::File`] when input or terminal flushing fails.
+///
+/// # Panics
+///
+/// May panic if writing to standard output or standard error through the
+/// printing macros fails.
 pub(crate) fn run_app() -> Result<(), AppError> {
     let mut app = App::new(
         String::from("https://api.nekosia.cat/api/v1/images/catgirl?rating=safe"),

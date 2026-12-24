@@ -1,13 +1,22 @@
+//! Shared error type for operations coordinated by the application layer.
+//!
+//! The `From` implementations allow underlying errors to propagate through `?`
+//! while retaining their original error values.
+
 use std::io;
 
-// Define error for the app
-
+/// Errors encountered while fetching, parsing, decoding, or saving images.
 #[derive(Debug)]
 pub enum AppError {
+    /// An HTTP request, status, or response-body error.
     Http(reqwest::Error),
+    /// A failure to deserialize the API response.
     Json(serde_json::Error),
+    /// An I/O error from a file, directory, or other input/output operation.
     File(io::Error),
+    /// A failure to decode image data.
     Image(image::ImageError),
+    /// The response ID or extension failed the filename validation rules.
     InvalidFilename,
 }
 
