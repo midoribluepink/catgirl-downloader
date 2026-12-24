@@ -61,3 +61,26 @@ pub(crate) fn is_valid_filename(id: &str, extension: &str) -> bool {
 
     id_is_valid && extension_is_valid
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn accepts_valid_filenames() {
+        assert!(is_valid_filename("abc123", "jpg"));
+        assert!(is_valid_filename("cat-girl_01", "png"));
+        assert!(is_valid_filename("abc123", "webp"));
+    }
+
+    #[test]
+    fn rejects_invalid_filenames() {
+        assert!(!is_valid_filename("", "jpg"));
+        assert!(!is_valid_filename("../catgirl", "jpg"));
+        assert!(!is_valid_filename("cat girl", "png"));
+        assert!(!is_valid_filename("abc123", "exe"));
+        assert!(!is_valid_filename("abc123", "JPEG"));
+        assert!(!is_valid_filename("猫", "jpg"));
+        assert!(!is_valid_filename("abc123", ".png"));
+    }
+}

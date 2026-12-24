@@ -150,3 +150,36 @@ impl App {
         Ok(Some(image))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn create_test_app() -> App {
+        App::new(
+            String::from("https://example.invalid"),
+            PathBuf::from("test-downloads"),
+        )
+    }
+
+    #[test]
+    fn application_lifecycle() {
+        let mut app = create_test_app();
+
+        assert!(app.is_running());
+
+        app.quit();
+
+        assert!(!app.is_running());
+    }
+
+    #[test]
+    fn handles_missing_selection() {
+        let app = create_test_app();
+
+        assert!(app.current_catgirl().is_none());
+
+        assert!(matches!(app.save_current(), Ok(None)));
+        assert!(matches!(app.current_preview(), Ok(None)));
+    }
+}
